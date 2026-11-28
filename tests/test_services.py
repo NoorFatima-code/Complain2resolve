@@ -12,6 +12,7 @@ from services.complaint_pipeline import classify_complaint
 from services.demo_tracker import create_demo_reference, get_demo_reference
 from services.knowledge_base import load_departments
 from services.pdf_generator import generate_pdf
+from services.privacy import contains_sensitive_identifier
 
 
 class ClassificationTests(unittest.TestCase):
@@ -39,6 +40,26 @@ class ClassificationTests(unittest.TestCase):
             classify_complaint("My bill and meter reading are wrong")["category"]
         )
         self.assertIsNone(classify_complaint("bijli gas issue")["category"])
+
+
+class PrivacyTests(unittest.TestCase):
+    def test_detects_cnic_and_pakistani_mobile_formats(self):
+        examples = (
+            "CNIC 35202-1234567-1",
+            "3520212345671",
+            "Phone: +92 300 1234567",
+            "موبائل ۰۳۰۰۱۲۳۴۵۶۷",
+        )
+        for text in examples:
+            with self.subTest(text=text):
+                self.assertTrue(contains_sensitive_identifier(text))
+
+    def test_does_not_flag_normal_complaint_amounts(self):
+        self.assertFalse(
+            contains_sensitive_identifier(
+                "Mera bijli ka bill 5,000 se 28,000 aa gaya hai."
+            )
+        )
 
 
 class KnowledgeBaseTests(unittest.TestCase):

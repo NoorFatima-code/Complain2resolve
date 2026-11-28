@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CircleHelp,
   Clock3,
+  Copy,
   FileCheck2,
   FileDown,
   FileText,
@@ -81,25 +82,61 @@ const SERVICES = [
   },
 ];
 
+const REQUEST_TIMEOUT_MS = 20000;
+
 async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-  if (!response.ok) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(path, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+    if (response.ok) return response;
+
     let message = `Request failed (${response.status})`;
     try {
       const body = await response.json();
-      message = body.detail || message;
+      if (typeof body.detail === "string") {
+        message = body.detail;
+      } else if (Array.isArray(body.detail)) {
+        const details = body.detail
+          .map((item) => item?.msg)
+          .filter((item) => typeof item === "string");
+        if (details.length) message = details.join(" ");
+      }
     } catch {
-      // Keep the HTTP status as the actionable fallback.
+      message += ". Please try again.";
     }
     throw new Error(message);
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("The request took too long. Check your connection and try again.");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("We couldn’t reach the guide service. Check that it’s running and try again.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  return response;
+}
+
+function containsSensitiveIdentifier(text) {
+  const normalized = text
+    .normalize("NFKC")
+    .replace(/[۰-۹٠-٩]/g, (digit) => {
+      const codePoint = digit.codePointAt(0);
+      return String(codePoint - (codePoint >= 0x06f0 ? 0x06f0 : 0x0660));
+    });
+  return (
+    /(?:^|[^\d])(?:\d{5}[-\s]?\d{7}[-\s]?\d|\d{13})(?!\d)/.test(normalized) ||
+    /(?:^|[^\d])(?:(?:\+?92|0092)[-\s]?)?0?3\d{2}[-\s]?\d{7}(?!\d)/.test(normalized)
+  );
 }
 
 function Brand({ onClick }) {
@@ -340,12 +377,17 @@ function Home({ start, startForService }) {
 
 function Progress({ active }) {
   return (
-    <div className="progress">
+    <div className="progress" role="list" aria-label="Complaint guide progress">
       {STEPS.map((step, index) => {
         const number = index + 1;
         const state = number < active ? "done" : number === active ? "active" : "";
         return (
-          <div className={`progress-step ${state}`} key={step}>
+          <div
+            className={`progress-step ${state}`}
+            key={step}
+            role="listitem"
+            aria-current={number === active ? "step" : undefined}
+          >
             <span className="progress-number">
               {number < active ? <Check size={14} /> : `0${number}`}
             </span>
@@ -370,7 +412,7 @@ function FlowLayout({ active, back, children }) {
   );
 }
 
-function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLanguage, useAi, setUseAi, aiAvailable, onAnalyze, busy, error, back }) {
+function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLanguage, useAi, setUseAi, aiAvailable, onAnalyze, onChooseService, busy, error, privacyIssue, needsCategoryClarification, back }) {
   const remaining = 1200 - complaint.length;
   return (
     <FlowLayout active={1} back={back}>
@@ -410,14 +452,20 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
             placeholder={EXAMPLES_BY_LANGUAGE[complaintLanguage][0]}
             dir={complaintLanguage === "اردو" ? "rtl" : "ltr"}
             lang={complaintLanguage === "اردو" ? "ur" : complaintLanguage === "English" ? "en" : "ur-Latn"}
+            aria-describedby="complaint-writing-hint"
             value={complaint}
             onChange={(event) => setComplaint(event.target.value)}
             autoFocus
           />
           <div className="textarea-meta">
-            <span>Write how you’d explain it to someone you trust.</span>
+            <span id="complaint-writing-hint">Write how you’d explain it to someone you trust.</span>
             <span>{remaining}</span>
           </div>
+          {privacyIssue && (
+            <div className="privacy-warning" role="alert">
+              A CNIC or mobile number may be included. Remove it before continuing; it isn’t needed for this guide.
+            </div>
+          )}
           <div className="example-row">
             <span>Need a starting point?</span>
             {EXAMPLES_BY_LANGUAGE[complaintLanguage].map((example) => (
@@ -443,13 +491,27 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
           ) : (
             <div className="local-only-note"><ShieldCheck size={14} /> Local-only matching is active. No complaint text is sent to an AI service.</div>
           )}
-          {error && <div className="error-message">{error}</div>}
+          {error && <div className="error-message" role="alert">{error}</div>}
+          {needsCategoryClarification && (
+            <div className="category-suggestions">
+              <b>Which service is your issue about?</b>
+              <p>Choose one and we’ll add a matching example you can edit.</p>
+              <div>
+                {SERVICES.map(({ key, title }) => (
+                  <button type="button" key={key} onClick={() => onChooseService(key)}>
+                    {title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="panel-footer">
             <p><LockKeyhole size={14} /> Please don’t include CNIC, phone, or account numbers.</p>
             <button
               className="button button-primary button-large"
               onClick={onAnalyze}
-              disabled={busy || complaint.trim().length < 5}
+              disabled={busy || complaint.trim().length < 5 || privacyIssue}
+              aria-busy={busy}
             >
               {busy ? "Finding your route..." : "Find my next step"}
               {!busy && <ArrowRight size={17} />}
@@ -541,7 +603,7 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
           <div className="checklist-notice"><LockKeyhole size={15} /> Keep private IDs and bill numbers out of this demo.</div>
         </aside>
       </div>
-      {error && <div className="error-message">{error}</div>}
+      {error && <div className="error-message" role="alert">{error}</div>}
       <div className="flow-bottom">
         <p><Clock3 size={15} /> Follow-up times are suggestions, not official deadlines.</p>
         <button className="button button-primary button-large" onClick={onNext}>
@@ -552,7 +614,7 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
   );
 }
 
-function ApplicationScreen({ result, complaint, applicant, setApplicant, language, setLanguage, application, setApplication, previewIsCurrent, onGenerate, onDownload, busy, error, back }) {
+function ApplicationScreen({ result, complaint, applicant, setApplicant, language, setLanguage, application, setApplication, previewIsCurrent, sensitiveDetailsIssue, letterPrivacyIssue, copyStatus, onCopy, onGenerate, onDownload, busy, error, back }) {
   const department = result.department;
   return (
     <FlowLayout active={3} back={back}>
@@ -588,6 +650,11 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
             onChange={(event) => setApplicant({ ...applicant, address: event.target.value })}
           />
           <div className="privacy-note"><LockKeyhole size={15} /> Don’t enter CNIC, phone, or account numbers.</div>
+          {sensitiveDetailsIssue && (
+            <div className="privacy-warning" role="alert">
+              A CNIC or mobile number may be included in your details. Remove it before creating the letter.
+            </div>
+          )}
           <label className="field-label">Letter language</label>
           <div className="language-switch">
             {["اردو", "English"].map((option) => (
@@ -601,7 +668,7 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
               ? "Your details changed. Refresh the preview before downloading the updated letter."
               : "After editing your details or language, refresh the preview to update the letter."}
           </p>
-          <button className="button button-primary generate-button" onClick={onGenerate} disabled={busy}>
+          <button className="button button-primary generate-button" onClick={onGenerate} disabled={busy || sensitiveDetailsIssue}>
             {busy ? "Preparing your letter..." : application ? "Refresh letter preview" : "Create my letter"}
             <ArrowRight size={17} />
           </button>
@@ -609,8 +676,14 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
         <section className="letter-panel">
           <div className="letter-toolbar">
             <span><FileText size={17} /> APPLICATION PREVIEW</span>
-            <span className="edit-tag">EDITABLE</span>
+            <div className="letter-toolbar-actions">
+              <button className="copy-letter-button" onClick={onCopy} disabled={!application} type="button">
+                <Copy size={14} /> Copy text
+              </button>
+              <span className="edit-tag">EDITABLE</span>
+            </div>
           </div>
+          <div className="copy-status" aria-live="polite">{copyStatus}</div>
           {application ? (
             <>
               <textarea
@@ -620,9 +693,14 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
                 aria-label="Editable application letter"
                 dir={language === "اردو" ? "rtl" : "ltr"}
               />
+              {letterPrivacyIssue && (
+                <div className="privacy-warning letter-privacy-warning" role="alert">
+                  A CNIC or mobile number may be included. Remove it before creating a PDF.
+                </div>
+              )}
               <div className="letter-actions">
-                {error && <span className="error-inline">{error}</span>}
-                <button className="button button-dark" onClick={onDownload} disabled={busy || !previewIsCurrent}>
+                {error && <span className="error-inline" role="alert">{error}</span>}
+                <button className="button button-dark" onClick={onDownload} disabled={busy || !previewIsCurrent || letterPrivacyIssue}>
                   <FileDown size={16} /> {busy ? "Creating PDF..." : "Download PDF"}
                 </button>
               </div>
@@ -701,7 +779,7 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart }
               <div className="eyebrow eyebrow-light">HACKATHON DEMO</div>
               <h2>Want a demo reference?</h2>
               <p>Create a temporary reference to see how a status timeline could work. This does not submit your complaint.</p>
-              {error && <div className="error-message">{error}</div>}
+              {error && <div className="error-message" role="alert">{error}</div>}
               <button className="button button-light" onClick={onCreateDemo} disabled={busy}>
                 {busy ? "Creating..." : "Create demo reference"} <ArrowRight size={16} />
               </button>
@@ -741,10 +819,15 @@ export default function App() {
   const [language, setLanguage] = useState("اردو");
   const [application, setApplication] = useState("");
   const [applicationDetailsKey, setApplicationDetailsKey] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
   const [demo, setDemo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
+  const privacyIssue = containsSensitiveIdentifier(complaint);
+  const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
+  const letterPrivacyIssue = containsSensitiveIdentifier(application);
   const currentApplicationDetailsKey = JSON.stringify({
     complaint,
     category: issueCategory,
@@ -773,6 +856,7 @@ export default function App() {
     setApplicationDetailsKey("");
     setDemo(null);
     setError("");
+    setNeedsCategoryClarification(false);
     setScreen("intake");
     window.location.hash = "guide";
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -791,13 +875,19 @@ export default function App() {
     setApplicationDetailsKey("");
     setDemo(null);
     setError("");
+    setNeedsCategoryClarification(false);
     window.location.hash = "";
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const analyzeComplaint = async () => {
+    if (containsSensitiveIdentifier(complaint)) {
+      setError("Remove CNIC or mobile numbers before continuing; they aren’t needed for this guide.");
+      return;
+    }
     setBusy(true);
     setError("");
+    setNeedsCategoryClarification(false);
     try {
       const response = await request("/api/analyze", {
         method: "POST",
@@ -806,6 +896,7 @@ export default function App() {
       const data = await response.json();
       if (!data.analysis.category || !data.department) {
         setError(data.analysis.reason || "Please add a little more detail.");
+        setNeedsCategoryClarification(true);
         return;
       }
       setResult(data);
@@ -820,6 +911,10 @@ export default function App() {
   };
 
   const makeApplication = async () => {
+    if (sensitiveDetailsIssue) {
+      setError("Remove CNIC or mobile numbers from your applicant details before creating the letter.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -845,7 +940,21 @@ export default function App() {
     }
   };
 
+  const copyApplication = async () => {
+    try {
+      await navigator.clipboard.writeText(application);
+      setCopyStatus("Application copied.");
+    } catch {
+      setCopyStatus("Copy isn’t available here. Select the letter text and copy it manually.");
+    }
+    window.setTimeout(() => setCopyStatus(""), 3000);
+  };
+
   const downloadPdf = async () => {
+    if (letterPrivacyIssue) {
+      setError("Remove CNIC or mobile numbers from the letter before creating a PDF.");
+      return;
+    }
     if (!previewIsCurrent) {
       setError("Refresh the letter preview before downloading.");
       return;
@@ -935,6 +1044,7 @@ export default function App() {
     setApplicationDetailsKey("");
     setDemo(null);
     setError("");
+    setNeedsCategoryClarification(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -963,8 +1073,11 @@ export default function App() {
           setUseAi={setUseAi}
           aiAvailable={aiAvailable}
           onAnalyze={analyzeComplaint}
+          onChooseService={start}
           busy={busy}
           error={error}
+          privacyIssue={privacyIssue}
+          needsCategoryClarification={needsCategoryClarification}
           back={reset}
         />
       )}
@@ -990,6 +1103,10 @@ export default function App() {
           application={application}
           setApplication={setApplication}
           previewIsCurrent={previewIsCurrent}
+          sensitiveDetailsIssue={sensitiveDetailsIssue}
+          letterPrivacyIssue={letterPrivacyIssue}
+          copyStatus={copyStatus}
+          onCopy={copyApplication}
           onGenerate={makeApplication}
           onDownload={downloadPdf}
           busy={busy}
