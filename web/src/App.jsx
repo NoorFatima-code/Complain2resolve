@@ -383,7 +383,7 @@ function FlowLayout({ active, back, children }) {
   );
 }
 
-function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLanguage, useAi, setUseAi, aiAvailable, onAnalyze, busy, error, privacyIssue, back }) {
+function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLanguage, useAi, setUseAi, aiAvailable, onAnalyze, onChooseService, busy, error, privacyIssue, needsCategoryClarification, back }) {
   const remaining = 1200 - complaint.length;
   return (
     <FlowLayout active={1} back={back}>
@@ -462,6 +462,19 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
             <div className="local-only-note"><ShieldCheck size={14} /> Local-only matching is active. No complaint text is sent to an AI service.</div>
           )}
           {error && <div className="error-message">{error}</div>}
+          {needsCategoryClarification && (
+            <div className="category-suggestions">
+              <b>Which service is your issue about?</b>
+              <p>Choose one and we’ll add a matching example you can edit.</p>
+              <div>
+                {SERVICES.map(({ key, title }) => (
+                  <button type="button" key={key} onClick={() => onChooseService(key)}>
+                    {title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="panel-footer">
             <p><LockKeyhole size={14} /> Please don’t include CNIC, phone, or account numbers.</p>
             <button
@@ -762,6 +775,7 @@ export default function App() {
   const [demo, setDemo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const currentApplicationDetailsKey = JSON.stringify({
@@ -792,6 +806,7 @@ export default function App() {
     setApplicationDetailsKey("");
     setDemo(null);
     setError("");
+    setNeedsCategoryClarification(false);
     setScreen("intake");
     window.location.hash = "guide";
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -810,6 +825,7 @@ export default function App() {
     setApplicationDetailsKey("");
     setDemo(null);
     setError("");
+    setNeedsCategoryClarification(false);
     window.location.hash = "";
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -821,6 +837,7 @@ export default function App() {
     }
     setBusy(true);
     setError("");
+    setNeedsCategoryClarification(false);
     try {
       const response = await request("/api/analyze", {
         method: "POST",
@@ -829,6 +846,7 @@ export default function App() {
       const data = await response.json();
       if (!data.analysis.category || !data.department) {
         setError(data.analysis.reason || "Please add a little more detail.");
+        setNeedsCategoryClarification(true);
         return;
       }
       setResult(data);
@@ -958,6 +976,7 @@ export default function App() {
     setApplicationDetailsKey("");
     setDemo(null);
     setError("");
+    setNeedsCategoryClarification(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -986,9 +1005,11 @@ export default function App() {
           setUseAi={setUseAi}
           aiAvailable={aiAvailable}
           onAnalyze={analyzeComplaint}
+          onChooseService={start}
           busy={busy}
           error={error}
           privacyIssue={privacyIssue}
+          needsCategoryClarification={needsCategoryClarification}
           back={reset}
         />
       )}
