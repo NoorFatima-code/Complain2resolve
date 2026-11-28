@@ -354,12 +354,17 @@ function Home({ start, startForService }) {
 
 function Progress({ active }) {
   return (
-    <div className="progress">
+    <div className="progress" role="list" aria-label="Complaint guide progress">
       {STEPS.map((step, index) => {
         const number = index + 1;
         const state = number < active ? "done" : number === active ? "active" : "";
         return (
-          <div className={`progress-step ${state}`} key={step}>
+          <div
+            className={`progress-step ${state}`}
+            key={step}
+            role="listitem"
+            aria-current={number === active ? "step" : undefined}
+          >
             <span className="progress-number">
               {number < active ? <Check size={14} /> : `0${number}`}
             </span>
@@ -424,12 +429,13 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
             placeholder={EXAMPLES_BY_LANGUAGE[complaintLanguage][0]}
             dir={complaintLanguage === "اردو" ? "rtl" : "ltr"}
             lang={complaintLanguage === "اردو" ? "ur" : complaintLanguage === "English" ? "en" : "ur-Latn"}
+            aria-describedby="complaint-writing-hint"
             value={complaint}
             onChange={(event) => setComplaint(event.target.value)}
             autoFocus
           />
           <div className="textarea-meta">
-            <span>Write how you’d explain it to someone you trust.</span>
+            <span id="complaint-writing-hint">Write how you’d explain it to someone you trust.</span>
             <span>{remaining}</span>
           </div>
           {privacyIssue && (
@@ -462,7 +468,7 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
           ) : (
             <div className="local-only-note"><ShieldCheck size={14} /> Local-only matching is active. No complaint text is sent to an AI service.</div>
           )}
-          {error && <div className="error-message">{error}</div>}
+          {error && <div className="error-message" role="alert">{error}</div>}
           {needsCategoryClarification && (
             <div className="category-suggestions">
               <b>Which service is your issue about?</b>
@@ -482,6 +488,7 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
               className="button button-primary button-large"
               onClick={onAnalyze}
               disabled={busy || complaint.trim().length < 5 || privacyIssue}
+              aria-busy={busy}
             >
               {busy ? "Finding your route..." : "Find my next step"}
               {!busy && <ArrowRight size={17} />}
@@ -573,7 +580,7 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
           <div className="checklist-notice"><LockKeyhole size={15} /> Keep private IDs and bill numbers out of this demo.</div>
         </aside>
       </div>
-      {error && <div className="error-message">{error}</div>}
+      {error && <div className="error-message" role="alert">{error}</div>}
       <div className="flow-bottom">
         <p><Clock3 size={15} /> Follow-up times are suggestions, not official deadlines.</p>
         <button className="button button-primary button-large" onClick={onNext}>
@@ -659,7 +666,7 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
                 dir={language === "اردو" ? "rtl" : "ltr"}
               />
               <div className="letter-actions">
-                {error && <span className="error-inline">{error}</span>}
+                {error && <span className="error-inline" role="alert">{error}</span>}
                 <button className="button button-dark" onClick={onDownload} disabled={busy || !previewIsCurrent}>
                   <FileDown size={16} /> {busy ? "Creating PDF..." : "Download PDF"}
                 </button>
@@ -739,7 +746,7 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart }
               <div className="eyebrow eyebrow-light">HACKATHON DEMO</div>
               <h2>Want a demo reference?</h2>
               <p>Create a temporary reference to see how a status timeline could work. This does not submit your complaint.</p>
-              {error && <div className="error-message">{error}</div>}
+              {error && <div className="error-message" role="alert">{error}</div>}
               <button className="button button-light" onClick={onCreateDemo} disabled={busy}>
                 {busy ? "Creating..." : "Create demo reference"} <ArrowRight size={16} />
               </button>
