@@ -167,6 +167,7 @@ a { color: inherit; }
 .complaint-box textarea, .address-field { width: 100%; padding: 14px; color: var(--ink); background: var(--white); border: 1px solid #dfdcd5; border-radius: 8px; resize: vertical; font-size: 13px; line-height: 1.65; }
 .complaint-box textarea::placeholder, .text-field::placeholder { color: #aaa8af; }
 .textarea-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 7px; color: #97949d; font-size: 9px; }
+.privacy-warning { margin-top: 10px; padding: 10px 12px; color: #8f3e32; background: #fff0e9; border: 1px solid #f1c7bb; border-radius: 7px; font-size: 12px; line-height: 1.5; }
 .example-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 15px; padding-top: 13px; border-top: 1px solid #e8e5de; }
 .example-row > span { width: 100%; color: #777680; font-size: 10px; }
 .example-row button { padding: 6px 8px; color: #65636e; background: white; border: 1px solid #e4e0d9; border-radius: 6px; font-size: 9px; text-align: left; }

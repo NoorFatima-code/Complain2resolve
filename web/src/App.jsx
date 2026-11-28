@@ -102,6 +102,19 @@ async function request(path, options = {}) {
   return response;
 }
 
+function containsSensitiveIdentifier(text) {
+  const normalized = text
+    .normalize("NFKC")
+    .replace(/[۰-۹٠-٩]/g, (digit) => {
+      const codePoint = digit.codePointAt(0);
+      return String(codePoint - (codePoint >= 0x06f0 ? 0x06f0 : 0x0660));
+    });
+  return (
+    /(?:^|[^\d])(?:\d{5}[-\s]?\d{7}[-\s]?\d|\d{13})(?!\d)/.test(normalized) ||
+    /(?:^|[^\d])(?:(?:\+?92|0092)[-\s]?)?0?3\d{2}[-\s]?\d{7}(?!\d)/.test(normalized)
+  );
+}
+
 function Brand({ onClick }) {
   return (
     <button className="brand" onClick={onClick} aria-label="scomplain2resolve home">
@@ -370,7 +383,7 @@ function FlowLayout({ active, back, children }) {
   );
 }
 
-function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLanguage, useAi, setUseAi, aiAvailable, onAnalyze, busy, error, back }) {
+function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLanguage, useAi, setUseAi, aiAvailable, onAnalyze, busy, error, privacyIssue, back }) {
   const remaining = 1200 - complaint.length;
   return (
     <FlowLayout active={1} back={back}>
@@ -418,6 +431,11 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
             <span>Write how you’d explain it to someone you trust.</span>
             <span>{remaining}</span>
           </div>
+          {privacyIssue && (
+            <div className="privacy-warning" role="alert">
+              A CNIC or mobile number may be included. Remove it before continuing; it isn’t needed for this guide.
+            </div>
+          )}
           <div className="example-row">
             <span>Need a starting point?</span>
             {EXAMPLES_BY_LANGUAGE[complaintLanguage].map((example) => (
@@ -449,7 +467,7 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
             <button
               className="button button-primary button-large"
               onClick={onAnalyze}
-              disabled={busy || complaint.trim().length < 5}
+              disabled={busy || complaint.trim().length < 5 || privacyIssue}
             >
               {busy ? "Finding your route..." : "Find my next step"}
               {!busy && <ArrowRight size={17} />}
@@ -745,6 +763,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
+  const privacyIssue = containsSensitiveIdentifier(complaint);
   const currentApplicationDetailsKey = JSON.stringify({
     complaint,
     category: issueCategory,
@@ -796,6 +815,10 @@ export default function App() {
   };
 
   const analyzeComplaint = async () => {
+    if (containsSensitiveIdentifier(complaint)) {
+      setError("Remove CNIC or mobile numbers before continuing; they aren’t needed for this guide.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -965,6 +988,7 @@ export default function App() {
           onAnalyze={analyzeComplaint}
           busy={busy}
           error={error}
+          privacyIssue={privacyIssue}
           back={reset}
         />
       )}
