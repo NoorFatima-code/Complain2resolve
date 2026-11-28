@@ -21,8 +21,8 @@ def contains_sensitive_identifier(text: str) -> bool:
     return any(pattern.search(normalized) for pattern in _SENSITIVE_PATTERNS)
 
 
-def validate_complaint_privacy(text: str) -> str:
-    """Reject likely CNIC/mobile numbers before complaint text is processed."""
+def validate_no_sensitive_identifier(text: str) -> str:
+    """Reject likely CNIC/mobile numbers before personal text is processed."""
     if contains_sensitive_identifier(text):
         raise ValueError(
             "Please remove CNIC or mobile numbers before continuing. "

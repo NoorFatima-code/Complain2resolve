@@ -591,7 +591,7 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
   );
 }
 
-function ApplicationScreen({ result, complaint, applicant, setApplicant, language, setLanguage, application, setApplication, previewIsCurrent, copyStatus, onCopy, onGenerate, onDownload, busy, error, back }) {
+function ApplicationScreen({ result, complaint, applicant, setApplicant, language, setLanguage, application, setApplication, previewIsCurrent, sensitiveDetailsIssue, letterPrivacyIssue, copyStatus, onCopy, onGenerate, onDownload, busy, error, back }) {
   const department = result.department;
   return (
     <FlowLayout active={3} back={back}>
@@ -627,6 +627,11 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
             onChange={(event) => setApplicant({ ...applicant, address: event.target.value })}
           />
           <div className="privacy-note"><LockKeyhole size={15} /> Don’t enter CNIC, phone, or account numbers.</div>
+          {sensitiveDetailsIssue && (
+            <div className="privacy-warning" role="alert">
+              A CNIC or mobile number may be included in your details. Remove it before creating the letter.
+            </div>
+          )}
           <label className="field-label">Letter language</label>
           <div className="language-switch">
             {["اردو", "English"].map((option) => (
@@ -640,7 +645,7 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
               ? "Your details changed. Refresh the preview before downloading the updated letter."
               : "After editing your details or language, refresh the preview to update the letter."}
           </p>
-          <button className="button button-primary generate-button" onClick={onGenerate} disabled={busy}>
+          <button className="button button-primary generate-button" onClick={onGenerate} disabled={busy || sensitiveDetailsIssue}>
             {busy ? "Preparing your letter..." : application ? "Refresh letter preview" : "Create my letter"}
             <ArrowRight size={17} />
           </button>
@@ -665,9 +670,14 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
                 aria-label="Editable application letter"
                 dir={language === "اردو" ? "rtl" : "ltr"}
               />
+              {letterPrivacyIssue && (
+                <div className="privacy-warning letter-privacy-warning" role="alert">
+                  A CNIC or mobile number may be included. Remove it before creating a PDF.
+                </div>
+              )}
               <div className="letter-actions">
                 {error && <span className="error-inline" role="alert">{error}</span>}
-                <button className="button button-dark" onClick={onDownload} disabled={busy || !previewIsCurrent}>
+                <button className="button button-dark" onClick={onDownload} disabled={busy || !previewIsCurrent || letterPrivacyIssue}>
                   <FileDown size={16} /> {busy ? "Creating PDF..." : "Download PDF"}
                 </button>
               </div>
@@ -793,6 +803,8 @@ export default function App() {
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
+  const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
+  const letterPrivacyIssue = containsSensitiveIdentifier(application);
   const currentApplicationDetailsKey = JSON.stringify({
     complaint,
     category: issueCategory,
@@ -876,6 +888,10 @@ export default function App() {
   };
 
   const makeApplication = async () => {
+    if (sensitiveDetailsIssue) {
+      setError("Remove CNIC or mobile numbers from your applicant details before creating the letter.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -912,6 +928,10 @@ export default function App() {
   };
 
   const downloadPdf = async () => {
+    if (letterPrivacyIssue) {
+      setError("Remove CNIC or mobile numbers from the letter before creating a PDF.");
+      return;
+    }
     if (!previewIsCurrent) {
       setError("Refresh the letter preview before downloading.");
       return;
@@ -1060,6 +1080,8 @@ export default function App() {
           application={application}
           setApplication={setApplication}
           previewIsCurrent={previewIsCurrent}
+          sensitiveDetailsIssue={sensitiveDetailsIssue}
+          letterPrivacyIssue={letterPrivacyIssue}
           copyStatus={copyStatus}
           onCopy={copyApplication}
           onGenerate={makeApplication}

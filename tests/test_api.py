@@ -46,6 +46,28 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_application_generation_rejects_identifiers_in_applicant_fields(self):
+        response = self.client.post(
+            "/api/application",
+            json={
+                "complaint": "My electricity bill seems incorrect.",
+                "category": "electricity",
+                "applicant_address": "Lahore, 03001234567",
+                "language": "English",
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_pdf_endpoint_rejects_sensitive_identifiers(self):
+        response = self.client.post(
+            "/api/pdf",
+            json={
+                "application": "Please call me at 03001234567.",
+                "language": "English",
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_application_generation_uses_selected_language_and_department(self):
         response = self.client.post(
             "/api/application",

@@ -17,7 +17,7 @@ from services.demo_tracker import create_demo_reference
 from services.knowledge_base import get_department
 from services.llm_adapter import classify_with_llm
 from services.pdf_generator import clear_previous_pdfs, generate_pdf
-from services.privacy import validate_complaint_privacy
+from services.privacy import validate_no_sensitive_identifier
 
 load_dotenv()
 clear_previous_pdfs()
@@ -36,7 +36,7 @@ class AnalysisRequest(BaseModel):
     @field_validator("complaint")
     @classmethod
     def reject_sensitive_identifiers(cls, value: str) -> str:
-        return validate_complaint_privacy(value)
+        return validate_no_sensitive_identifier(value)
 
 
 class ApplicationRequest(BaseModel):
@@ -46,15 +46,20 @@ class ApplicationRequest(BaseModel):
     applicant_address: str = Field(default="", max_length=500)
     language: Literal["اردو", "English"] = URDU
 
-    @field_validator("complaint")
+    @field_validator("complaint", "applicant_name", "applicant_address")
     @classmethod
     def reject_sensitive_identifiers(cls, value: str) -> str:
-        return validate_complaint_privacy(value)
+        return validate_no_sensitive_identifier(value)
 
 
 class PdfRequest(BaseModel):
     application: str = Field(min_length=1, max_length=20000)
     language: Literal["اردو", "English"] = URDU
+
+    @field_validator("application")
+    @classmethod
+    def reject_sensitive_identifiers(cls, value: str) -> str:
+        return validate_no_sensitive_identifier(value)
 
 
 class DemoRequest(BaseModel):
