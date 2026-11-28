@@ -27,6 +27,25 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(body["department"]["required_documents"]), 4)
         self.assertTrue(body["department"]["official_portals"])
 
+    def test_analysis_rejects_sensitive_identifiers_before_processing(self):
+        response = self.client.post(
+            "/api/analyze",
+            json={"complaint": "Electricity issue, my CNIC is 35202-1234567-1"},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("remove CNIC or mobile numbers", response.json()["detail"][0]["msg"])
+
+    def test_application_generation_rejects_mobile_numbers(self):
+        response = self.client.post(
+            "/api/application",
+            json={
+                "complaint": "Call me at 03001234567 about my electricity bill.",
+                "category": "electricity",
+                "language": "English",
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_application_generation_uses_selected_language_and_department(self):
         response = self.client.post(
             "/api/application",

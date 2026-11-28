@@ -7,7 +7,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 from starlette.staticfiles import StaticFiles
 
@@ -17,6 +17,7 @@ from services.demo_tracker import create_demo_reference
 from services.knowledge_base import get_department
 from services.llm_adapter import classify_with_llm
 from services.pdf_generator import clear_previous_pdfs, generate_pdf
+from services.privacy import validate_complaint_privacy
 
 load_dotenv()
 clear_previous_pdfs()
@@ -32,6 +33,11 @@ class AnalysisRequest(BaseModel):
     complaint: str = Field(min_length=1, max_length=4000)
     use_ai: bool = False
 
+    @field_validator("complaint")
+    @classmethod
+    def reject_sensitive_identifiers(cls, value: str) -> str:
+        return validate_complaint_privacy(value)
+
 
 class ApplicationRequest(BaseModel):
     complaint: str = Field(min_length=1, max_length=4000)
@@ -39,6 +45,11 @@ class ApplicationRequest(BaseModel):
     applicant_name: str = Field(default="", max_length=120)
     applicant_address: str = Field(default="", max_length=500)
     language: Literal["اردو", "English"] = URDU
+
+    @field_validator("complaint")
+    @classmethod
+    def reject_sensitive_identifiers(cls, value: str) -> str:
+        return validate_complaint_privacy(value)
 
 
 class PdfRequest(BaseModel):
