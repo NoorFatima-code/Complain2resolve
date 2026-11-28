@@ -82,25 +82,48 @@ const SERVICES = [
   },
 ];
 
+const REQUEST_TIMEOUT_MS = 20000;
+
 async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-  if (!response.ok) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(path, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+    if (response.ok) return response;
+
     let message = `Request failed (${response.status})`;
     try {
       const body = await response.json();
-      message = body.detail || message;
+      if (typeof body.detail === "string") {
+        message = body.detail;
+      } else if (Array.isArray(body.detail)) {
+        const details = body.detail
+          .map((item) => item?.msg)
+          .filter((item) => typeof item === "string");
+        if (details.length) message = details.join(" ");
+      }
     } catch {
-      // Keep the HTTP status as the actionable fallback.
+      message += ". Please try again.";
     }
     throw new Error(message);
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("The request took too long. Check your connection and try again.");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("We couldn’t reach the guide service. Check that it’s running and try again.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  return response;
 }
 
 function containsSensitiveIdentifier(text) {
