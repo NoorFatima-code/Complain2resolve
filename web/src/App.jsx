@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CircleHelp,
   Clock3,
+  Copy,
   FileCheck2,
   FileDown,
   FileText,
@@ -583,7 +584,7 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
   );
 }
 
-function ApplicationScreen({ result, complaint, applicant, setApplicant, language, setLanguage, application, setApplication, previewIsCurrent, onGenerate, onDownload, busy, error, back }) {
+function ApplicationScreen({ result, complaint, applicant, setApplicant, language, setLanguage, application, setApplication, previewIsCurrent, copyStatus, onCopy, onGenerate, onDownload, busy, error, back }) {
   const department = result.department;
   return (
     <FlowLayout active={3} back={back}>
@@ -640,8 +641,14 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
         <section className="letter-panel">
           <div className="letter-toolbar">
             <span><FileText size={17} /> APPLICATION PREVIEW</span>
-            <span className="edit-tag">EDITABLE</span>
+            <div className="letter-toolbar-actions">
+              <button className="copy-letter-button" onClick={onCopy} disabled={!application} type="button">
+                <Copy size={14} /> Copy text
+              </button>
+              <span className="edit-tag">EDITABLE</span>
+            </div>
           </div>
+          <div className="copy-status" aria-live="polite">{copyStatus}</div>
           {application ? (
             <>
               <textarea
@@ -772,6 +779,7 @@ export default function App() {
   const [language, setLanguage] = useState("اردو");
   const [application, setApplication] = useState("");
   const [applicationDetailsKey, setApplicationDetailsKey] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
   const [demo, setDemo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -884,6 +892,16 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const copyApplication = async () => {
+    try {
+      await navigator.clipboard.writeText(application);
+      setCopyStatus("Application copied.");
+    } catch {
+      setCopyStatus("Copy isn’t available here. Select the letter text and copy it manually.");
+    }
+    window.setTimeout(() => setCopyStatus(""), 3000);
   };
 
   const downloadPdf = async () => {
@@ -1035,6 +1053,8 @@ export default function App() {
           application={application}
           setApplication={setApplication}
           previewIsCurrent={previewIsCurrent}
+          copyStatus={copyStatus}
+          onCopy={copyApplication}
           onGenerate={makeApplication}
           onDownload={downloadPdf}
           busy={busy}
