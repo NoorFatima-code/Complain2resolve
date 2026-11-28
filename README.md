@@ -54,8 +54,10 @@ Then open `http://127.0.0.1:8000`.
 
 1. Start on the welcome page and choose a service or begin a guide.
 2. Describe the issue and review the local classification, route, official links,
-   and document checklist.
-3. Prepare and edit an Urdu or English application.
+   and document checklist. Urdu, Roman Urdu, and English examples are available;
+   unmatched complaints offer a supported-service prompt.
+3. Prepare and edit an Urdu or English application, then copy its text or download
+   a PDF. Download the department checklist separately.
 4. Download the PDF and review the suggested follow-up ladder.
 5. Optionally create a clearly labelled, in-memory demo reference. It is not an
    official complaint number, and no authority is contacted.
@@ -84,10 +86,14 @@ the Space settings.
 ## Privacy and limitations
 
 Do not enter CNIC, phone, account/consumer numbers, or upload identity documents.
-Applicant name and address are optional and used only to prepare the current
-letter. PDFs are generated locally and removed after download or when the app
-restarts. Demo references remain in memory only. AI classification is optional.
-The app offers guidance, not legal advice, and does not guarantee resolution.
+The app blocks likely Pakistani CNIC and mobile-number patterns in complaints,
+applicant details, and PDF text before processing; this check is a safeguard, not
+a substitute for avoiding sensitive information. Applicant name and address are
+optional and used only to prepare the current letter. PDFs are generated locally
+and removed after download or when the app restarts. Demo references remain in
+memory only. AI classification is optional and receives complaint text only when
+enabled. The app offers guidance, not legal advice, and does not guarantee
+resolution.
 
 Department links come from `data/departments.json`. Helplines and official
 response deadlines are not displayed unless independently verified. Follow-up
