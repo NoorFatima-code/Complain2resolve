@@ -62,6 +62,14 @@ Then open `http://127.0.0.1:8000`.
 5. Optionally create a clearly labelled, in-memory demo reference. It is not an
    official complaint number, and no authority is contacted.
 
+## Added guide features
+
+- Safety and urgency priorities for selected complaint types.
+- Document-readiness progress and an explicit remaining-document view.
+- Copyable recommended routes for sharing outside the app.
+- Session-only application draft recovery; drafts are removed when the tab session ends.
+- Readiness and priority API endpoints for external or future UI integrations.
+
 ## Project layout
 
 - `web/src/`: responsive React website and multi-screen flow.
