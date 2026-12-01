@@ -74,6 +74,17 @@ class ReadinessRequest(BaseModel):
     issue_type: str = Field(default="general_complaint", max_length=100)
 
 
+class RouteExportRequest(BaseModel):
+    complaint: str = Field(min_length=1, max_length=4000)
+    category: Literal["electricity", "gas", "nadra"]
+    issue_type: str = Field(default="general_complaint", max_length=100)
+
+    @field_validator("complaint")
+    @classmethod
+    def reject_sensitive_identifiers(cls, value: str) -> str:
+        return validate_no_sensitive_identifier(value)
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {
@@ -166,6 +177,27 @@ def document_readiness(payload: ReadinessRequest) -> dict:
         ),
         "priority": get_priority(payload.issue_type, payload.complaint),
     }
+
+
+@app.post("/api/export/route")
+def export_route(payload: RouteExportRequest) -> dict[str, str]:
+    department = get_department(payload.category)
+    lines = [
+        "scomplain2resolve route summary",
+        "",
+        f"Service: {department['label']}",
+        f"Responsible route: {department['authority']}",
+        f"Submission guidance: {department['submission_channel']}",
+        "",
+        "Documents to prepare:",
+        *(f"- {document}" for document in department["required_documents"]),
+        "",
+        "Official sources:",
+        *(f"- {url}" for url in department["official_portals"]),
+        "",
+        "Guidance only. Nothing was submitted.",
+    ]
+    return {"summary": "\n".join(lines), "filename": f"{payload.category}-route-summary.txt"}
 
 
 if WEB_DIST.is_dir():
