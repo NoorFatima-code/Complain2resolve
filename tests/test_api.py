@@ -125,6 +125,31 @@ class ApiTests(unittest.TestCase):
         self.assertGreater(body["readiness"]["percentage"], 0)
         self.assertEqual(body["priority"]["level"], "high")
 
+    def test_route_export_returns_safe_text_summary(self):
+        response = self.client.post(
+            "/api/export/route",
+            json={
+                "complaint": "My electricity bill is incorrect",
+                "category": "electricity",
+                "issue_type": "wrong_bill",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIn("Documents to prepare:", body["summary"])
+        self.assertIn("Official sources:", body["summary"])
+        self.assertTrue(body["filename"].endswith("-route-summary.txt"))
+
+    def test_route_export_rejects_sensitive_complaint(self):
+        response = self.client.post(
+            "/api/export/route",
+            json={
+                "complaint": "Call 03001234567 about my bill",
+                "category": "electricity",
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()
