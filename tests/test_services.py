@@ -10,6 +10,7 @@ from services.application_generator import (
 )
 from services.complaint_pipeline import classify_complaint
 from services.demo_tracker import create_demo_reference, get_demo_reference
+from services.guidance import calculate_document_readiness, get_priority
 from services.knowledge_base import load_departments
 from services.pdf_generator import generate_pdf
 from services.privacy import contains_sensitive_identifier
@@ -60,6 +61,27 @@ class PrivacyTests(unittest.TestCase):
                 "Mera bijli ka bill 5,000 se 28,000 aa gaya hai."
             )
         )
+
+
+class GuidanceTests(unittest.TestCase):
+    def test_readiness_tracks_checked_documents_and_remaining_items(self):
+        result = calculate_document_readiness(
+            ["Bill", "Reading", "Acknowledgement"],
+            [0, 2],
+            3,
+        )
+        self.assertEqual(result["checked"], 2)
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["percentage"], 67)
+        self.assertEqual(result["remaining"], ["Reading"])
+
+    def test_priority_raises_safety_level_for_gas_leak(self):
+        result = get_priority("service_interruption", "There is a gas leak near my meter")
+        self.assertEqual(result["level"], "urgent")
+
+    def test_priority_returns_act_promptly_for_billing_issue(self):
+        result = get_priority("wrong_bill", "My bill has doubled")
+        self.assertEqual(result["level"], "high")
 
 
 class KnowledgeBaseTests(unittest.TestCase):

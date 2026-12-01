@@ -102,6 +102,29 @@ class ApiTests(unittest.TestCase):
         self.assertIn("not submitted", body["status"].lower())
         self.assertEqual(body["timeline"][-1]["event"], "Government submission")
 
+    def test_analysis_includes_priority_guidance(self):
+        response = self.client.post(
+            "/api/analyze",
+            json={"complaint": "Gas leak near the meter"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["priority"]["level"], "urgent")
+
+    def test_readiness_endpoint_reports_document_progress(self):
+        response = self.client.post(
+            "/api/readiness",
+            json={
+                "category": "electricity",
+                "checked_items": [0, 1],
+                "complaint": "Wrong electricity bill",
+                "issue_type": "wrong_bill",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertGreater(body["readiness"]["percentage"], 0)
+        self.assertEqual(body["priority"]["level"], "high")
+
 
 if __name__ == "__main__":
     unittest.main()
