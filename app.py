@@ -14,6 +14,7 @@ from starlette.staticfiles import StaticFiles
 from services.application_generator import URDU, generate_application
 from services.complaint_pipeline import classify_complaint
 from services.demo_tracker import create_demo_reference
+from services.guidance import calculate_document_readiness, get_priority
 from services.knowledge_base import get_department
 from services.llm_adapter import classify_with_llm
 from services.pdf_generator import clear_previous_pdfs, generate_pdf
@@ -66,6 +67,13 @@ class DemoRequest(BaseModel):
     category: Literal["electricity", "gas", "nadra"]
 
 
+class ReadinessRequest(BaseModel):
+    category: Literal["electricity", "gas", "nadra"]
+    checked_items: list[int] = Field(default_factory=list, max_length=100)
+    complaint: str = Field(default="", max_length=4000)
+    issue_type: str = Field(default="general_complaint", max_length=100)
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {
@@ -102,6 +110,7 @@ def analyze(payload: AnalysisRequest) -> dict:
         "department": department,
         "confidence_note": result.get("confidence_source", "Local keyword matching")
         + "; this score is heuristic, not a probability.",
+        "priority": get_priority(result["issue_type"], payload.complaint),
     }
 
 
@@ -143,6 +152,19 @@ def create_demo(payload: DemoRequest) -> dict:
     return {
         **record,
         "escalation_steps": get_department(payload.category)["escalation_steps"],
+    }
+
+
+@app.post("/api/readiness")
+def document_readiness(payload: ReadinessRequest) -> dict:
+    department = get_department(payload.category)
+    return {
+        "readiness": calculate_document_readiness(
+            department["required_documents"],
+            payload.checked_items,
+            len(department["required_documents"]),
+        ),
+        "priority": get_priority(payload.issue_type, payload.complaint),
     }
 
 
