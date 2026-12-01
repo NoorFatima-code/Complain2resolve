@@ -741,8 +741,13 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
   );
 }
 
-function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart }) {
+function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData }) {
   const [copied, setCopied] = useState(false);
+  const [privacyStatus, setPrivacyStatus] = useState("");
+  const clearDraft = () => {
+    onClearPrivacyData();
+    setPrivacyStatus("Saved draft cleared.");
+  };
   const copyReference = async () => {
     await navigator.clipboard.writeText(demo.reference);
     setCopied(true);
@@ -811,8 +816,12 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart }
       </div>
       <div className="finish-footer">
         <span><ShieldCheck size={16} /> Your details aren’t saved in an account.</span>
-        <button className="text-button" onClick={restart}>Start a new guide <ArrowRight size={15} /></button>
+        <div className="finish-footer-actions">
+          <button className="text-button" onClick={clearDraft}>Clear saved draft</button>
+          <button className="text-button" onClick={restart}>Start a new guide <ArrowRight size={15} /></button>
+        </div>
       </div>
+      <div className="privacy-status" aria-live="polite">{privacyStatus}</div>
     </FlowLayout>
   );
 }
@@ -1129,6 +1138,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const clearSavedDraft = () => {
+    window.sessionStorage.removeItem("scomplain2resolve-draft");
+    setApplication("");
+    setApplicationDetailsKey("");
+  };
+
   const flow = screen !== "home";
   return (
     <div className="app-shell">
@@ -1207,6 +1222,7 @@ export default function App() {
           error={error}
           back={() => setScreen("application")}
           restart={beginAgain}
+          onClearPrivacyData={clearSavedDraft}
         />
       )}
       {flow && <Footer />}
