@@ -530,10 +530,14 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
   );
 }
 
-function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onNext, back, error }) {
+function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onCopyRoute, routeCopyStatus, onNext, back, error }) {
   const department = result.department;
   const analysis = result.analysis;
   const checkedCount = Object.values(checklist).filter(Boolean).length;
+  const readiness = department.required_documents.length
+    ? Math.round((checkedCount / department.required_documents.length) * 100)
+    : 0;
+  const priority = result.priority;
   const firstStep = department.escalation_steps[0];
   return (
     <FlowLayout active={2} back={back}>
@@ -543,8 +547,20 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
           <h1>Here’s where to start.</h1>
           <p>We matched your complaint to the route below. Review it before moving on.</p>
         </div>
-        <div className="verified-chip"><BadgeCheck size={16} /> From our verified guide</div>
+        <div className="result-heading-actions">
+          <button className="copy-route-button" onClick={onCopyRoute} type="button">
+            <Copy size={15} /> Copy route
+          </button>
+          <div className="verified-chip"><BadgeCheck size={16} /> From our verified guide</div>
+        </div>
       </div>
+      <div className="route-copy-status" aria-live="polite">{routeCopyStatus}</div>
+      {priority && (
+        <div className={`priority-banner ${priority.level}`} role="note">
+          <ShieldCheck size={17} />
+          <span><b>{priority.label}</b>{priority.guidance}</span>
+        </div>
+      )}
       <div className="result-grid">
         <section className="route-panel">
           <div className="route-topline">
@@ -585,6 +601,9 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
             <button className="checklist-download" onClick={onDownloadChecklist}>
               <FileDown size={15} /> Download
             </button>
+          </div>
+          <div className="readiness-progress" aria-label={`${readiness}% of documents checked`}>
+            <span style={{ width: `${readiness}%` }} />
           </div>
           <p className="checklist-intro">Keep these handy for the official process. Don’t upload them here.</p>
           <div className="document-list">
@@ -824,6 +843,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
+  const [routeCopyStatus, setRouteCopyStatus] = useState("");
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -843,6 +863,21 @@ export default function App() {
       .then((health) => setAiAvailable(health.ai_available === "true"))
       .catch(() => setAiAvailable(false));
   }, []);
+
+  useEffect(() => {
+    const savedApplication = window.sessionStorage.getItem("scomplain2resolve-draft");
+    if (savedApplication && !containsSensitiveIdentifier(savedApplication)) {
+      setApplication(savedApplication);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (application && !containsSensitiveIdentifier(application)) {
+      window.sessionStorage.setItem("scomplain2resolve-draft", application);
+    } else {
+      window.sessionStorage.removeItem("scomplain2resolve-draft");
+    }
+  }, [application]);
 
   const start = (category) => {
     setComplaint(SERVICE_PROMPTS[category] || "");
@@ -1015,6 +1050,24 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
 
+  const copyRoute = async () => {
+    const department = result.department;
+    const text = [
+      `Service: ${department.label}`,
+      `Responsible route: ${department.authority}`,
+      `Issue: ${result.analysis.issue}`,
+      `First step: ${department.escalation_steps[0].action}`,
+      ...department.official_portals.map((url) => `Official source: ${url}`),
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setRouteCopyStatus("Route copied.");
+    } catch {
+      setRouteCopyStatus("Route copy is unavailable in this browser.");
+    }
+    window.setTimeout(() => setRouteCopyStatus(""), 2500);
+  };
+
   const createDemo = async () => {
     setBusy(true);
     setError("");
@@ -1087,6 +1140,8 @@ export default function App() {
           checklist={checklist}
           setChecklist={setChecklist}
           onDownloadChecklist={downloadChecklist}
+          onCopyRoute={copyRoute}
+          routeCopyStatus={routeCopyStatus}
           onNext={makeApplication}
           back={() => setScreen("intake")}
           error={error}
