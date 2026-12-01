@@ -530,7 +530,7 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
   );
 }
 
-function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onCopyRoute, routeCopyStatus, onNext, back, error }) {
+function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onDownloadRoute, onCopyRoute, routeCopyStatus, onNext, back, error }) {
   const department = result.department;
   const analysis = result.analysis;
   const checkedCount = Object.values(checklist).filter(Boolean).length;
@@ -550,6 +550,9 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
         <div className="result-heading-actions">
           <button className="copy-route-button" onClick={onCopyRoute} type="button">
             <Copy size={15} /> Copy route
+          </button>
+          <button className="copy-route-button" onClick={onDownloadRoute} type="button">
+            <FileDown size={15} /> Download
           </button>
           <div className="verified-chip"><BadgeCheck size={16} /> From our verified guide</div>
         </div>
@@ -1068,6 +1071,31 @@ export default function App() {
     window.setTimeout(() => setRouteCopyStatus(""), 2500);
   };
 
+  const downloadRouteSummary = async () => {
+    try {
+      const response = await request("/api/export/route", {
+        method: "POST",
+        body: JSON.stringify({
+          complaint,
+          category: issueCategory,
+          issue_type: result.analysis.issue_type,
+        }),
+      });
+      const data = await response.json();
+      const blob = new Blob([data.summary], { type: "text/plain;charset=utf-8" });
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = data.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   const createDemo = async () => {
     setBusy(true);
     setError("");
@@ -1140,6 +1168,7 @@ export default function App() {
           checklist={checklist}
           setChecklist={setChecklist}
           onDownloadChecklist={downloadChecklist}
+          onDownloadRoute={downloadRouteSummary}
           onCopyRoute={copyRoute}
           routeCopyStatus={routeCopyStatus}
           onNext={makeApplication}
