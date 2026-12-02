@@ -17,8 +17,10 @@ import {
   LockKeyhole,
   Menu,
   MessageCircle,
+  Moon,
   ShieldCheck,
   Sparkles,
+  Sun,
   X,
   Zap,
 } from "lucide-react";
@@ -154,7 +156,7 @@ function Brand({ onClick }) {
   );
 }
 
-function Header({ screen, setScreen, start, reset }) {
+function Header({ screen, setScreen, start, reset, theme, onToggleTheme }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const inFlow = screen !== "home";
   return (
@@ -191,6 +193,9 @@ function Header({ screen, setScreen, start, reset }) {
           </a>
         </nav>
         <div className="header-actions">
+          <button className="theme-toggle" type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <span className="language-chip">
             <span className="language-dot" /> اردو / EN
           </span>
@@ -210,7 +215,7 @@ function Header({ screen, setScreen, start, reset }) {
   );
 }
 
-function Home({ start, startForService, recentGuides }) {
+function Home({ start, startForService, faqItems }) {
   return (
     <>
       <main>
@@ -351,19 +356,18 @@ function Home({ start, startForService, recentGuides }) {
           </div>
         </section>
 
-        {recentGuides.length > 0 && (
-          <section className="history-section page-width">
+        {faqItems.length > 0 && (
+          <section className="faq-section page-width" id="faq">
             <div className="how-heading">
-              <div className="eyebrow eyebrow-muted">This browser session</div>
-              <h2>Recently matched routes.</h2>
+              <div className="eyebrow eyebrow-muted">Quick answers</div>
+              <h2>Before you begin.</h2>
             </div>
-            <div className="history-list">
-              {recentGuides.map((guide) => (
-                <div className="history-item" key={`${guide.category}-${guide.time}`}>
-                  <span>{guide.category}</span>
-                  <b>{guide.issue}</b>
-                  <small>{guide.time}</small>
-                </div>
+            <div className="faq-list">
+              {faqItems.map((item) => (
+                <details className="faq-item" key={item.question}>
+                  <summary>{item.question}</summary>
+                  <p>{item.answer}</p>
+                </details>
               ))}
             </div>
           </section>
@@ -759,7 +763,7 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
   );
 }
 
-function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData, onFeedback, feedbackStatus }) {
+function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData, onFeedback, feedbackStatus, onPlanFollowUp, followUpPlan }) {
   const [copied, setCopied] = useState(false);
   const [privacyStatus, setPrivacyStatus] = useState("");
   const clearDraft = () => {
@@ -798,6 +802,20 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, 
             ))}
           </div>
           <div className="warning-note"><CircleHelp size={16} /> Follow-up periods are suggestions, not official deadlines. Check the authority’s current guidance.</div>
+          <button className="button button-primary follow-up-button" type="button" onClick={onPlanFollowUp}>
+            <Clock3 size={15} /> Plan suggested follow-ups
+          </button>
+          {followUpPlan && (
+            <div className="follow-up-plan" aria-live="polite">
+              {followUpPlan.steps.map((step) => (
+                <div className="follow-up-plan-row" key={`${step.label}-${step.date}`}>
+                  <span>{step.date}</span>
+                  <b>{step.label}</b>
+                </div>
+              ))}
+              <small>{followUpPlan.note}</small>
+            </div>
+          )}
         </section>
 
         <aside className="demo-panel">
@@ -836,6 +854,7 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, 
         <span><ShieldCheck size={16} /> Your details aren’t saved in an account.</span>
         <div className="finish-footer-actions">
           <button className="text-button" onClick={clearDraft}>Clear saved draft</button>
+          <button className="text-button" type="button" onClick={() => window.print()}><FileText size={15} /> Print guide</button>
           <button className="text-button" onClick={restart}>Start a new guide <ArrowRight size={15} /></button>
         </div>
       </div>
@@ -881,7 +900,7 @@ export default function App() {
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const [routeCopyStatus, setRouteCopyStatus] = useState("");
   const [feedbackStatus, setFeedbackStatus] = useState("");
-  const [recentGuides, setRecentGuides] = useState([]);
+  const [faqItems, setFaqItems] = useState([]);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -895,11 +914,23 @@ export default function App() {
   });
   const previewIsCurrent = Boolean(application) && applicationDetailsKey === currentApplicationDetailsKey;
 
+  const toggleTheme = () => {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      window.localStorage.setItem("scomplain2resolve-theme", next);
+      return next;
+    });
+  };
+
   useEffect(() => {
     request("/api/health")
       .then((response) => response.json())
       .then((health) => setAiAvailable(health.ai_available === "true"))
       .catch(() => setAiAvailable(false));
+    request("/api/help")
+      .then((response) => response.json())
+      .then((help) => setFaqItems(Array.isArray(help.items) ? help.items : []))
+      .catch(() => setFaqItems([]));
   }, []);
 
   useEffect(() => {
@@ -1170,6 +1201,18 @@ export default function App() {
     }
   };
 
+  const planFollowUp = async () => {
+    try {
+      const response = await request("/api/follow-up-plan", {
+        method: "POST",
+        body: JSON.stringify({ category: issueCategory }),
+      });
+      setFollowUpPlan(await response.json());
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   const submitFeedback = async (helpful) => {
     try {
       const response = await request("/api/feedback", {
@@ -1208,18 +1251,20 @@ export default function App() {
 
   const flow = screen !== "home";
   return (
-    <div className="app-shell">
+    <div className={`app-shell theme-${theme}`}>
       <Header
         screen={screen}
         setScreen={setScreen}
         start={() => start()}
         reset={reset}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
       {screen === "home" && (
         <Home
           start={() => start()}
           startForService={start}
-          recentGuides={recentGuides}
+          faqItems={faqItems}
         />
       )}
       {screen === "intake" && (
@@ -1288,6 +1333,8 @@ export default function App() {
           onClearPrivacyData={clearSavedDraft}
           onFeedback={submitFeedback}
           feedbackStatus={feedbackStatus}
+          onPlanFollowUp={planFollowUp}
+          followUpPlan={followUpPlan}
         />
       )}
       {flow && <Footer />}
