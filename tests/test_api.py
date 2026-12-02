@@ -10,6 +10,16 @@ class ApiTests(unittest.TestCase):
     def setUpClass(cls):
         cls.client = TestClient(app)
 
+    def test_follow_up_plan_returns_suggested_working_dates(self):
+        response = self.client.post(
+            "/api/follow-up-plan",
+            json={"category": "electricity", "start_date": "2026-12-01"},
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["planning_only"])
+        self.assertEqual(len(body["steps"]), 3)
+
     def test_analysis_returns_verified_department_and_checklist(self):
         response = self.client.post(
             "/api/analyze",

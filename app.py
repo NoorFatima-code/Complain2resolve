@@ -1,6 +1,7 @@
 """FastAPI backend and production static-file host for scomplain2resolve."""
 
 import os
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -92,6 +93,11 @@ class RouteExportRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     helpful: bool
     category: Literal["electricity", "gas", "nadra"]
+
+
+class FollowUpRequest(BaseModel):
+    category: Literal["electricity", "gas", "nadra"]
+    start_date: date | None = None
 
 
 @app.get("/api/health")
@@ -233,6 +239,44 @@ def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
         "total": total,
         "helpful": counts["helpful"],
         "not_helpful": counts["not_helpful"],
+    }
+
+
+@app.post("/api/follow-up-plan")
+def follow_up_plan(payload: FollowUpRequest) -> dict:
+    department = get_department(payload.category)
+    start = payload.start_date or date.today()
+
+    def add_working_days(current: date, working_days: int) -> date:
+        result = current
+        while working_days:
+            result += timedelta(days=1)
+            if result.weekday() < 5:
+                working_days -= 1
+        return result
+
+    steps = [
+        {
+            "label": "Start",
+            "date": start.isoformat(),
+            "action": department["escalation_steps"][0]["action"],
+        },
+        {
+            "label": "Suggested follow-up",
+            "date": add_working_days(start, 10).isoformat(),
+            "action": "Review the acknowledgement and follow up through the same official channel.",
+        },
+        {
+            "label": "Suggested escalation review",
+            "date": add_working_days(start, 20).isoformat(),
+            "action": "Review the current regulator or authority escalation guidance.",
+        },
+    ]
+    return {
+        "category": payload.category,
+        "planning_only": True,
+        "steps": steps,
+        "note": "Suggested planning dates only; not official response deadlines.",
     }
 
 
