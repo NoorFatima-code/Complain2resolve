@@ -1,6 +1,7 @@
 """FastAPI backend and production static-file host for scomplain2resolve."""
 
 import os
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -94,8 +95,9 @@ class FeedbackRequest(BaseModel):
     category: Literal["electricity", "gas", "nadra"]
 
 
-class BriefRequest(BaseModel):
+class FollowUpRequest(BaseModel):
     category: Literal["electricity", "gas", "nadra"]
+    start_date: date | None = None
 
 
 @app.get("/api/health")
@@ -240,19 +242,23 @@ def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
     }
 
 
-@app.post("/api/export/brief")
-def export_brief(payload: BriefRequest) -> dict:
-    department = get_department(payload.category)
+@app.get("/api/help")
+def help_center() -> dict[str, list[dict[str, str]]]:
     return {
-        "filename": f"{payload.category}-guide-brief.json",
-        "brief": {
-            "category": payload.category,
-            "authority": department["authority"],
-            "official_portals": department["official_portals"],
-            "documents": department["required_documents"],
-            "suggested_steps": department["escalation_steps"],
-            "status": "guidance_only",
-        },
+        "items": [
+            {
+                "question": "Does this app submit my complaint?",
+                "answer": "No. It prepares guidance and draft text only.",
+            },
+            {
+                "question": "Which information should I avoid?",
+                "answer": "Do not enter CNIC numbers, phone numbers, or account numbers.",
+            },
+            {
+                "question": "Are the follow-up intervals official?",
+                "answer": "No. They are suggestions to help you plan, not official deadlines.",
+            },
+        ]
     }
 
 
