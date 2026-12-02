@@ -741,7 +741,7 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
   );
 }
 
-function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData, onFeedback, feedbackStatus }) {
+function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData, onFeedback, feedbackStatus, onPlanFollowUp, followUpPlan }) {
   const [copied, setCopied] = useState(false);
   const [privacyStatus, setPrivacyStatus] = useState("");
   const clearDraft = () => {
@@ -780,6 +780,20 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, 
             ))}
           </div>
           <div className="warning-note"><CircleHelp size={16} /> Follow-up periods are suggestions, not official deadlines. Check the authority’s current guidance.</div>
+          <button className="button button-primary follow-up-button" type="button" onClick={onPlanFollowUp}>
+            <Clock3 size={15} /> Plan suggested follow-ups
+          </button>
+          {followUpPlan && (
+            <div className="follow-up-plan" aria-live="polite">
+              {followUpPlan.steps.map((step) => (
+                <div className="follow-up-plan-row" key={`${step.label}-${step.date}`}>
+                  <span>{step.date}</span>
+                  <b>{step.label}</b>
+                </div>
+              ))}
+              <small>{followUpPlan.note}</small>
+            </div>
+          )}
         </section>
 
         <aside className="demo-panel">
@@ -863,6 +877,7 @@ export default function App() {
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const [routeCopyStatus, setRouteCopyStatus] = useState("");
   const [feedbackStatus, setFeedbackStatus] = useState("");
+  const [followUpPlan, setFollowUpPlan] = useState(null);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -1128,6 +1143,18 @@ export default function App() {
     }
   };
 
+  const planFollowUp = async () => {
+    try {
+      const response = await request("/api/follow-up-plan", {
+        method: "POST",
+        body: JSON.stringify({ category: issueCategory }),
+      });
+      setFollowUpPlan(await response.json());
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   const submitFeedback = async (helpful) => {
     try {
       const response = await request("/api/feedback", {
@@ -1245,6 +1272,8 @@ export default function App() {
           onClearPrivacyData={clearSavedDraft}
           onFeedback={submitFeedback}
           feedbackStatus={feedbackStatus}
+          onPlanFollowUp={planFollowUp}
+          followUpPlan={followUpPlan}
         />
       )}
       {flow && <Footer />}

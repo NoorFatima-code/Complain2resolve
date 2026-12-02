@@ -212,6 +212,11 @@ a { color: inherit; }
 .feedback-row button { min-height: 34px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; color: #56545f; background: var(--white); border: 1px solid #ddd9d1; border-radius: 8px; font-size: 11px; font-weight: 700; }
 .feedback-row button:hover { color: var(--indigo); border-color: #bdbbf0; }
 .feedback-row small { max-width: 260px; color: var(--green); }
+.follow-up-button { width: 100%; margin-top: 14px; }
+.follow-up-plan { display: grid; gap: 7px; margin-top: 12px; padding: 12px; background: #f8f7f3; border: 1px solid #e4e0d7; border-radius: 9px; }
+.follow-up-plan-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; font-size: 11px; }
+.follow-up-plan-row span { color: var(--indigo); font-weight: 700; }
+.follow-up-plan small { color: #777680; line-height: 1.5; }
 .priority-banner { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 14px; padding: 11px 13px; border: 1px solid #d8e9dd; border-radius: 9px; background: var(--green-pale); color: var(--green); font-size: 11px; }
 .priority-banner b { display: block; margin-bottom: 2px; }
 .priority-banner span { line-height: 1.45; }
