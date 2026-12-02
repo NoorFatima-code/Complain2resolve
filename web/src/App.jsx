@@ -210,7 +210,7 @@ function Header({ screen, setScreen, start, reset }) {
   );
 }
 
-function Home({ start, startForService }) {
+function Home({ start, startForService, recentGuides }) {
   return (
     <>
       <main>
@@ -350,6 +350,24 @@ function Home({ start, startForService }) {
             ))}
           </div>
         </section>
+
+        {recentGuides.length > 0 && (
+          <section className="history-section page-width">
+            <div className="how-heading">
+              <div className="eyebrow eyebrow-muted">This browser session</div>
+              <h2>Recently matched routes.</h2>
+            </div>
+            <div className="history-list">
+              {recentGuides.map((guide) => (
+                <div className="history-item" key={`${guide.category}-${guide.time}`}>
+                  <span>{guide.category}</span>
+                  <b>{guide.issue}</b>
+                  <small>{guide.time}</small>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="promise-section" id="our-promise">
           <div className="page-width promise-inner">
@@ -863,6 +881,7 @@ export default function App() {
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const [routeCopyStatus, setRouteCopyStatus] = useState("");
   const [feedbackStatus, setFeedbackStatus] = useState("");
+  const [recentGuides, setRecentGuides] = useState([]);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -889,6 +908,29 @@ export default function App() {
       setApplication(savedApplication);
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem("scomplain2resolve-history") || "[]");
+      setRecentGuides(Array.isArray(saved) ? saved : []);
+    } catch {
+      setRecentGuides([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!result?.analysis?.category) return;
+    const entry = {
+      category: result.department.label,
+      issue: result.analysis.issue,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    setRecentGuides((current) => {
+      const next = [entry, ...current.filter((item) => item.category !== entry.category || item.issue !== entry.issue)].slice(0, 4);
+      window.sessionStorage.setItem("scomplain2resolve-history", JSON.stringify(next));
+      return next;
+    });
+  }, [result]);
 
   useEffect(() => {
     if (application && !containsSensitiveIdentifier(application)) {
@@ -1177,6 +1219,7 @@ export default function App() {
         <Home
           start={() => start()}
           startForService={start}
+          recentGuides={recentGuides}
         />
       )}
       {screen === "intake" && (
