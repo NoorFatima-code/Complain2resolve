@@ -150,6 +150,21 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_feedback_records_only_category_and_helpfulness(self):
+        response = self.client.post(
+            "/api/feedback",
+            json={"helpful": True, "category": "electricity"},
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["recorded"])
+        self.assertTrue(body["in_memory"])
+        self.assertGreater(body["total"], 0)
+
+        summary = self.client.get("/api/feedback/electricity")
+        self.assertEqual(summary.status_code, 200)
+        self.assertGreater(summary.json()["helpful"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
