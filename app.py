@@ -236,6 +236,26 @@ def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
     }
 
 
+@app.get("/api/help")
+def help_center() -> dict[str, list[dict[str, str]]]:
+    return {
+        "items": [
+            {
+                "question": "Does this app submit my complaint?",
+                "answer": "No. It prepares guidance and draft text only.",
+            },
+            {
+                "question": "Which information should I avoid?",
+                "answer": "Do not enter CNIC numbers, phone numbers, or account numbers.",
+            },
+            {
+                "question": "Are the follow-up intervals official?",
+                "answer": "No. They are suggestions to help you plan, not official deadlines.",
+            },
+        ]
+    }
+
+
 
 
 if WEB_DIST.is_dir():
