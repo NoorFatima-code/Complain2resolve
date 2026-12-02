@@ -209,6 +209,33 @@ def export_route(payload: RouteExportRequest) -> dict[str, str]:
     return {"summary": "\n".join(lines), "filename": f"{payload.category}-route-summary.txt"}
 
 
+@app.post("/api/feedback")
+def record_feedback(payload: FeedbackRequest) -> dict:
+    key = "helpful" if payload.helpful else "not_helpful"
+    FEEDBACK_COUNTS[payload.category][key] += 1
+    counts = FEEDBACK_COUNTS[payload.category]
+    total = counts["helpful"] + counts["not_helpful"]
+    return {
+        "recorded": True,
+        "in_memory": True,
+        "total": total,
+        "helpful": counts["helpful"],
+        "not_helpful": counts["not_helpful"],
+    }
+
+
+@app.get("/api/feedback/{category}")
+def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
+    counts = FEEDBACK_COUNTS[category]
+    total = counts["helpful"] + counts["not_helpful"]
+    return {
+        "category": category,
+        "total": total,
+        "helpful": counts["helpful"],
+        "not_helpful": counts["not_helpful"],
+    }
+
+
 
 
 if WEB_DIST.is_dir():
