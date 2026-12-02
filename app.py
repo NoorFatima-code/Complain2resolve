@@ -26,6 +26,10 @@ clear_previous_pdfs()
 ROOT = Path(__file__).resolve().parent
 WEB_DIST = ROOT / "web" / "dist"
 SUPPORTED_CATEGORIES = {"electricity", "gas", "nadra"}
+FEEDBACK_COUNTS: dict[str, dict[str, int]] = {
+    category: {"helpful": 0, "not_helpful": 0}
+    for category in SUPPORTED_CATEGORIES
+}
 
 app = FastAPI(title="scomplain2resolve API", version="1.0.0")
 
@@ -83,6 +87,11 @@ class RouteExportRequest(BaseModel):
     @classmethod
     def reject_sensitive_identifiers(cls, value: str) -> str:
         return validate_no_sensitive_identifier(value)
+
+
+class FeedbackRequest(BaseModel):
+    helpful: bool
+    category: Literal["electricity", "gas", "nadra"]
 
 
 @app.get("/api/health")
@@ -198,6 +207,8 @@ def export_route(payload: RouteExportRequest) -> dict[str, str]:
         "Guidance only. Nothing was submitted.",
     ]
     return {"summary": "\n".join(lines), "filename": f"{payload.category}-route-summary.txt"}
+
+
 
 
 if WEB_DIST.is_dir():
