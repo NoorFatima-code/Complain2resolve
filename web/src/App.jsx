@@ -941,6 +941,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem("scomplain2resolve-history") || "[]");
+      setRecentGuides(Array.isArray(saved) ? saved : []);
+    } catch {
+      setRecentGuides([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!result?.analysis?.category) return;
+    const entry = {
+      category: result.department.label,
+      issue: result.analysis.issue,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    setRecentGuides((current) => {
+      const next = [entry, ...current.filter((item) => item.category !== entry.category || item.issue !== entry.issue)].slice(0, 4);
+      window.sessionStorage.setItem("scomplain2resolve-history", JSON.stringify(next));
+      return next;
+    });
+  }, [result]);
+
+  useEffect(() => {
     if (application && !containsSensitiveIdentifier(application)) {
       window.sessionStorage.setItem("scomplain2resolve-draft", application);
     } else {
