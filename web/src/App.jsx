@@ -741,7 +741,7 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
   );
 }
 
-function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData }) {
+function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData, onFeedback, feedbackStatus }) {
   const [copied, setCopied] = useState(false);
   const [privacyStatus, setPrivacyStatus] = useState("");
   const clearDraft = () => {
@@ -822,6 +822,12 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, 
         </div>
       </div>
       <div className="privacy-status" aria-live="polite">{privacyStatus}</div>
+      <div className="feedback-row">
+        <span>Was this route helpful?</span>
+        <button type="button" onClick={() => onFeedback(true)}><Check size={14} /> Yes</button>
+        <button type="button" onClick={() => onFeedback(false)}><X size={14} /> Not yet</button>
+        <small aria-live="polite">{feedbackStatus}</small>
+      </div>
     </FlowLayout>
   );
 }
@@ -856,6 +862,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const [routeCopyStatus, setRouteCopyStatus] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState("");
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -1121,6 +1128,19 @@ export default function App() {
     }
   };
 
+  const submitFeedback = async (helpful) => {
+    try {
+      const response = await request("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({ helpful, category: issueCategory }),
+      });
+      await response.json();
+      setFeedbackStatus("Thanks; your response was recorded only for this demo.");
+    } catch (requestError) {
+      setFeedbackStatus(requestError.message);
+    }
+  };
+
   const beginAgain = () => {
     setScreen("intake");
     setComplaint("");
@@ -1223,6 +1243,8 @@ export default function App() {
           back={() => setScreen("application")}
           restart={beginAgain}
           onClearPrivacyData={clearSavedDraft}
+          onFeedback={submitFeedback}
+          feedbackStatus={feedbackStatus}
         />
       )}
       {flow && <Footer />}
