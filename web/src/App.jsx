@@ -210,7 +210,7 @@ function Header({ screen, setScreen, start, reset }) {
   );
 }
 
-function Home({ start, startForService }) {
+function Home({ start, startForService, faqItems }) {
   return (
     <>
       <main>
@@ -350,6 +350,23 @@ function Home({ start, startForService }) {
             ))}
           </div>
         </section>
+
+        {faqItems.length > 0 && (
+          <section className="faq-section page-width" id="faq">
+            <div className="how-heading">
+              <div className="eyebrow eyebrow-muted">Quick answers</div>
+              <h2>Before you begin.</h2>
+            </div>
+            <div className="faq-list">
+              {faqItems.map((item) => (
+                <details className="faq-item" key={item.question}>
+                  <summary>{item.question}</summary>
+                  <p>{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="promise-section" id="our-promise">
           <div className="page-width promise-inner">
@@ -863,6 +880,7 @@ export default function App() {
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const [routeCopyStatus, setRouteCopyStatus] = useState("");
   const [feedbackStatus, setFeedbackStatus] = useState("");
+  const [faqItems, setFaqItems] = useState([]);
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -881,6 +899,10 @@ export default function App() {
       .then((response) => response.json())
       .then((health) => setAiAvailable(health.ai_available === "true"))
       .catch(() => setAiAvailable(false));
+    request("/api/help")
+      .then((response) => response.json())
+      .then((help) => setFaqItems(Array.isArray(help.items) ? help.items : []))
+      .catch(() => setFaqItems([]));
   }, []);
 
   useEffect(() => {
@@ -1177,6 +1199,7 @@ export default function App() {
         <Home
           start={() => start()}
           startForService={start}
+          faqItems={faqItems}
         />
       )}
       {screen === "intake" && (
