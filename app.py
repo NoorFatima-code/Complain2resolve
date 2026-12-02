@@ -1,6 +1,7 @@
 """FastAPI backend and production static-file host for scomplain2resolve."""
 
 import os
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -92,6 +93,11 @@ class RouteExportRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     helpful: bool
     category: Literal["electricity", "gas", "nadra"]
+
+
+class FollowUpRequest(BaseModel):
+    category: Literal["electricity", "gas", "nadra"]
+    start_date: date | None = None
 
 
 @app.get("/api/health")
