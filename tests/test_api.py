@@ -10,6 +10,18 @@ class ApiTests(unittest.TestCase):
     def setUpClass(cls):
         cls.client = TestClient(app)
 
+    def test_json_brief_excludes_complaint_and_applicant_text(self):
+        response = self.client.post(
+            "/api/export/brief",
+            json={"category": "electricity"},
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        brief_text = str(body["brief"])
+        self.assertIn("guidance_only", brief_text)
+        self.assertNotIn("applicant", body["brief"])
+        self.assertNotIn("complaint", body["brief"])
+
     def test_analysis_returns_verified_department_and_checklist(self):
         response = self.client.post(
             "/api/analyze",

@@ -94,6 +94,10 @@ class FeedbackRequest(BaseModel):
     category: Literal["electricity", "gas", "nadra"]
 
 
+class BriefRequest(BaseModel):
+    category: Literal["electricity", "gas", "nadra"]
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {
@@ -233,6 +237,22 @@ def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
         "total": total,
         "helpful": counts["helpful"],
         "not_helpful": counts["not_helpful"],
+    }
+
+
+@app.post("/api/export/brief")
+def export_brief(payload: BriefRequest) -> dict:
+    department = get_department(payload.category)
+    return {
+        "filename": f"{payload.category}-guide-brief.json",
+        "brief": {
+            "category": payload.category,
+            "authority": department["authority"],
+            "official_portals": department["official_portals"],
+            "documents": department["required_documents"],
+            "suggested_steps": department["escalation_steps"],
+            "status": "guidance_only",
+        },
     }
 
 
