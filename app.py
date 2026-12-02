@@ -242,41 +242,23 @@ def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
     }
 
 
-@app.post("/api/follow-up-plan")
-def follow_up_plan(payload: FollowUpRequest) -> dict:
-    department = get_department(payload.category)
-    start = payload.start_date or date.today()
-
-    def add_working_days(current: date, working_days: int) -> date:
-        result = current
-        while working_days:
-            result += timedelta(days=1)
-            if result.weekday() < 5:
-                working_days -= 1
-        return result
-
-    steps = [
-        {
-            "label": "Start",
-            "date": start.isoformat(),
-            "action": department["escalation_steps"][0]["action"],
-        },
-        {
-            "label": "Suggested follow-up",
-            "date": add_working_days(start, 10).isoformat(),
-            "action": "Review the acknowledgement and follow up through the same official channel.",
-        },
-        {
-            "label": "Suggested escalation review",
-            "date": add_working_days(start, 20).isoformat(),
-            "action": "Review the current regulator or authority escalation guidance.",
-        },
-    ]
+@app.get("/api/help")
+def help_center() -> dict[str, list[dict[str, str]]]:
     return {
-        "category": payload.category,
-        "planning_only": True,
-        "steps": steps,
-        "note": "Suggested planning dates only; not official response deadlines.",
+        "items": [
+            {
+                "question": "Does this app submit my complaint?",
+                "answer": "No. It prepares guidance and draft text only.",
+            },
+            {
+                "question": "Which information should I avoid?",
+                "answer": "Do not enter CNIC numbers, phone numbers, or account numbers.",
+            },
+            {
+                "question": "Are the follow-up intervals official?",
+                "answer": "No. They are suggestions to help you plan, not official deadlines.",
+            },
+        ]
     }
 
 
