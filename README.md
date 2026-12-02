@@ -68,6 +68,8 @@ Then open `http://127.0.0.1:8000`.
 - Document-readiness progress and an explicit remaining-document view.
 - Copyable recommended routes for sharing outside the app.
 - Session-only application draft recovery; drafts are removed when the tab session ends.
+- The finish screen provides an explicit control to clear the session-only draft.
+- The finish screen asks for anonymous route helpfulness only; feedback contains no complaint text or applicant data.
 - Readiness and priority API endpoints for external or future UI integrations.
 
 ## Project layout

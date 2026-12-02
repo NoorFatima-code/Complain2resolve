@@ -530,7 +530,7 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
   );
 }
 
-function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onCopyRoute, routeCopyStatus, onNext, back, error }) {
+function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onDownloadRoute, onCopyRoute, routeCopyStatus, onNext, back, error }) {
   const department = result.department;
   const analysis = result.analysis;
   const checkedCount = Object.values(checklist).filter(Boolean).length;
@@ -550,6 +550,9 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
         <div className="result-heading-actions">
           <button className="copy-route-button" onClick={onCopyRoute} type="button">
             <Copy size={15} /> Copy route
+          </button>
+          <button className="copy-route-button" onClick={onDownloadRoute} type="button">
+            <FileDown size={15} /> Download
           </button>
           <div className="verified-chip"><BadgeCheck size={16} /> From our verified guide</div>
         </div>
@@ -738,8 +741,13 @@ function ApplicationScreen({ result, complaint, applicant, setApplicant, languag
   );
 }
 
-function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart }) {
+function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, onClearPrivacyData, onFeedback, feedbackStatus }) {
   const [copied, setCopied] = useState(false);
+  const [privacyStatus, setPrivacyStatus] = useState("");
+  const clearDraft = () => {
+    onClearPrivacyData();
+    setPrivacyStatus("Saved draft cleared.");
+  };
   const copyReference = async () => {
     await navigator.clipboard.writeText(demo.reference);
     setCopied(true);
@@ -808,7 +816,17 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart }
       </div>
       <div className="finish-footer">
         <span><ShieldCheck size={16} /> Your details aren’t saved in an account.</span>
-        <button className="text-button" onClick={restart}>Start a new guide <ArrowRight size={15} /></button>
+        <div className="finish-footer-actions">
+          <button className="text-button" onClick={clearDraft}>Clear saved draft</button>
+          <button className="text-button" onClick={restart}>Start a new guide <ArrowRight size={15} /></button>
+        </div>
+      </div>
+      <div className="privacy-status" aria-live="polite">{privacyStatus}</div>
+      <div className="feedback-row">
+        <span>Was this route helpful?</span>
+        <button type="button" onClick={() => onFeedback(true)}><Check size={14} /> Yes</button>
+        <button type="button" onClick={() => onFeedback(false)}><X size={14} /> Not yet</button>
+        <small aria-live="polite">{feedbackStatus}</small>
       </div>
     </FlowLayout>
   );
@@ -844,6 +862,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [needsCategoryClarification, setNeedsCategoryClarification] = useState(false);
   const [routeCopyStatus, setRouteCopyStatus] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState("");
   const issueCategory = useMemo(() => result?.analysis?.category, [result]);
   const privacyIssue = containsSensitiveIdentifier(complaint);
   const sensitiveDetailsIssue = containsSensitiveIdentifier(applicant.name) || containsSensitiveIdentifier(applicant.address);
@@ -1068,6 +1087,31 @@ export default function App() {
     window.setTimeout(() => setRouteCopyStatus(""), 2500);
   };
 
+  const downloadRouteSummary = async () => {
+    try {
+      const response = await request("/api/export/route", {
+        method: "POST",
+        body: JSON.stringify({
+          complaint,
+          category: issueCategory,
+          issue_type: result.analysis.issue_type,
+        }),
+      });
+      const data = await response.json();
+      const blob = new Blob([data.summary], { type: "text/plain;charset=utf-8" });
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = data.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   const createDemo = async () => {
     setBusy(true);
     setError("");
@@ -1081,6 +1125,19 @@ export default function App() {
       setError(requestError.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const submitFeedback = async (helpful) => {
+    try {
+      const response = await request("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({ helpful, category: issueCategory }),
+      });
+      await response.json();
+      setFeedbackStatus("Thanks; your response was recorded only for this demo.");
+    } catch (requestError) {
+      setFeedbackStatus(requestError.message);
     }
   };
 
@@ -1099,6 +1156,12 @@ export default function App() {
     setError("");
     setNeedsCategoryClarification(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const clearSavedDraft = () => {
+    window.sessionStorage.removeItem("scomplain2resolve-draft");
+    setApplication("");
+    setApplicationDetailsKey("");
   };
 
   const flow = screen !== "home";
@@ -1140,6 +1203,7 @@ export default function App() {
           checklist={checklist}
           setChecklist={setChecklist}
           onDownloadChecklist={downloadChecklist}
+          onDownloadRoute={downloadRouteSummary}
           onCopyRoute={copyRoute}
           routeCopyStatus={routeCopyStatus}
           onNext={makeApplication}
@@ -1178,6 +1242,9 @@ export default function App() {
           error={error}
           back={() => setScreen("application")}
           restart={beginAgain}
+          onClearPrivacyData={clearSavedDraft}
+          onFeedback={submitFeedback}
+          feedbackStatus={feedbackStatus}
         />
       )}
       {flow && <Footer />}

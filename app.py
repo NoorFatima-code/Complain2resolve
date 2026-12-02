@@ -26,6 +26,10 @@ clear_previous_pdfs()
 ROOT = Path(__file__).resolve().parent
 WEB_DIST = ROOT / "web" / "dist"
 SUPPORTED_CATEGORIES = {"electricity", "gas", "nadra"}
+FEEDBACK_COUNTS: dict[str, dict[str, int]] = {
+    category: {"helpful": 0, "not_helpful": 0}
+    for category in SUPPORTED_CATEGORIES
+}
 
 app = FastAPI(title="scomplain2resolve API", version="1.0.0")
 
@@ -72,6 +76,22 @@ class ReadinessRequest(BaseModel):
     checked_items: list[int] = Field(default_factory=list, max_length=100)
     complaint: str = Field(default="", max_length=4000)
     issue_type: str = Field(default="general_complaint", max_length=100)
+
+
+class RouteExportRequest(BaseModel):
+    complaint: str = Field(min_length=1, max_length=4000)
+    category: Literal["electricity", "gas", "nadra"]
+    issue_type: str = Field(default="general_complaint", max_length=100)
+
+    @field_validator("complaint")
+    @classmethod
+    def reject_sensitive_identifiers(cls, value: str) -> str:
+        return validate_no_sensitive_identifier(value)
+
+
+class FeedbackRequest(BaseModel):
+    helpful: bool
+    category: Literal["electricity", "gas", "nadra"]
 
 
 @app.get("/api/health")
@@ -166,6 +186,56 @@ def document_readiness(payload: ReadinessRequest) -> dict:
         ),
         "priority": get_priority(payload.issue_type, payload.complaint),
     }
+
+
+@app.post("/api/export/route")
+def export_route(payload: RouteExportRequest) -> dict[str, str]:
+    department = get_department(payload.category)
+    lines = [
+        "scomplain2resolve route summary",
+        "",
+        f"Service: {department['label']}",
+        f"Responsible route: {department['authority']}",
+        f"Submission guidance: {department['submission_channel']}",
+        "",
+        "Documents to prepare:",
+        *(f"- {document}" for document in department["required_documents"]),
+        "",
+        "Official sources:",
+        *(f"- {url}" for url in department["official_portals"]),
+        "",
+        "Guidance only. Nothing was submitted.",
+    ]
+    return {"summary": "\n".join(lines), "filename": f"{payload.category}-route-summary.txt"}
+
+
+@app.post("/api/feedback")
+def record_feedback(payload: FeedbackRequest) -> dict:
+    key = "helpful" if payload.helpful else "not_helpful"
+    FEEDBACK_COUNTS[payload.category][key] += 1
+    counts = FEEDBACK_COUNTS[payload.category]
+    total = counts["helpful"] + counts["not_helpful"]
+    return {
+        "recorded": True,
+        "in_memory": True,
+        "total": total,
+        "helpful": counts["helpful"],
+        "not_helpful": counts["not_helpful"],
+    }
+
+
+@app.get("/api/feedback/{category}")
+def feedback_summary(category: Literal["electricity", "gas", "nadra"]) -> dict:
+    counts = FEEDBACK_COUNTS[category]
+    total = counts["helpful"] + counts["not_helpful"]
+    return {
+        "category": category,
+        "total": total,
+        "helpful": counts["helpful"],
+        "not_helpful": counts["not_helpful"],
+    }
+
+
 
 
 if WEB_DIST.is_dir():
