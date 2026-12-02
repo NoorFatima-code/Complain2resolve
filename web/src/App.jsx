@@ -17,8 +17,10 @@ import {
   LockKeyhole,
   Menu,
   MessageCircle,
+  Moon,
   ShieldCheck,
   Sparkles,
+  Sun,
   X,
   Zap,
 } from "lucide-react";
@@ -154,7 +156,7 @@ function Brand({ onClick }) {
   );
 }
 
-function Header({ screen, setScreen, start, reset }) {
+function Header({ screen, setScreen, start, reset, theme, onToggleTheme }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const inFlow = screen !== "home";
   return (
@@ -191,6 +193,9 @@ function Header({ screen, setScreen, start, reset }) {
           </a>
         </nav>
         <div className="header-actions">
+          <button className="theme-toggle" type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <span className="language-chip">
             <span className="language-dot" /> اردو / EN
           </span>
@@ -909,6 +914,14 @@ export default function App() {
   });
   const previewIsCurrent = Boolean(application) && applicationDetailsKey === currentApplicationDetailsKey;
 
+  const toggleTheme = () => {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      window.localStorage.setItem("scomplain2resolve-theme", next);
+      return next;
+    });
+  };
+
   useEffect(() => {
     request("/api/health")
       .then((response) => response.json())
@@ -1215,12 +1228,14 @@ export default function App() {
 
   const flow = screen !== "home";
   return (
-    <div className="app-shell">
+    <div className={`app-shell theme-${theme}`}>
       <Header
         screen={screen}
         setScreen={setScreen}
         start={() => start()}
         reset={reset}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
       {screen === "home" && (
         <Home
