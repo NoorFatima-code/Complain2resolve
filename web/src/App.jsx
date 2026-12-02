@@ -552,7 +552,7 @@ function Intake({ complaint, setComplaint, complaintLanguage, setComplaintLangua
   );
 }
 
-function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onDownloadRoute, onCopyRoute, routeCopyStatus, onNext, back, error }) {
+function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, onDownloadRoute, onDownloadBrief, onCopyRoute, routeCopyStatus, onNext, back, error }) {
   const department = result.department;
   const analysis = result.analysis;
   const checkedCount = Object.values(checklist).filter(Boolean).length;
@@ -575,6 +575,9 @@ function ResultScreen({ result, checklist, setChecklist, onDownloadChecklist, on
           </button>
           <button className="copy-route-button" onClick={onDownloadRoute} type="button">
             <FileDown size={15} /> Download
+          </button>
+          <button className="copy-route-button" onClick={onDownloadBrief} type="button">
+            <FileDown size={15} /> JSON brief
           </button>
           <div className="verified-chip"><BadgeCheck size={16} /> From our verified guide</div>
         </div>
@@ -1160,6 +1163,27 @@ export default function App() {
     window.setTimeout(() => setRouteCopyStatus(""), 2500);
   };
 
+  const downloadJsonBrief = async () => {
+    try {
+      const response = await request("/api/export/brief", {
+        method: "POST",
+        body: JSON.stringify({ category: issueCategory }),
+      });
+      const data = await response.json();
+      const blob = new Blob([JSON.stringify(data.brief, null, 2)], { type: "application/json;charset=utf-8" });
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = data.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   const downloadRouteSummary = async () => {
     try {
       const response = await request("/api/export/route", {
@@ -1292,6 +1316,7 @@ export default function App() {
           setChecklist={setChecklist}
           onDownloadChecklist={downloadChecklist}
           onDownloadRoute={downloadRouteSummary}
+          onDownloadBrief={downloadJsonBrief}
           onCopyRoute={copyRoute}
           routeCopyStatus={routeCopyStatus}
           onNext={makeApplication}
