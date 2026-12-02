@@ -130,6 +130,11 @@ a { color: inherit; }
 .how-number { color: var(--coral); font-family: Georgia, serif; font-size: 19px; font-style: italic; }
 .how-step h3 { margin: 15px 0 7px; font-size: 15px; letter-spacing: -.2px; }
 .how-step p { max-width: 250px; margin: 0; color: #7a7881; font-size: 12px; line-height: 1.65; }
+.history-section { display: grid; grid-template-columns: .8fr 1.2fr; gap: 44px; padding-top: 20px; padding-bottom: 76px; }
+.history-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.history-item { display: grid; gap: 4px; padding: 14px; background: var(--white); border: 1px solid var(--line); border-radius: 10px; }
+.history-item span, .history-item small { color: #777680; font-size: 10px; }
+.history-item b { font-size: 12px; }
 .promise-section { padding: 42px 0; background: #37335f; color: white; }
 .promise-inner { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 22px; }
 .promise-mark { width: 50px; height: 50px; display: grid; place-items: center; background: rgba(255,255,255,.1); border-radius: 15px; color: #dddafe; }
