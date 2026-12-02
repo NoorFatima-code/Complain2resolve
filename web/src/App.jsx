@@ -818,6 +818,7 @@ function FinishScreen({ result, demo, onCreateDemo, busy, error, back, restart, 
         <span><ShieldCheck size={16} /> Your details aren’t saved in an account.</span>
         <div className="finish-footer-actions">
           <button className="text-button" onClick={clearDraft}>Clear saved draft</button>
+          <button className="text-button" type="button" onClick={() => window.print()}><FileText size={15} /> Print guide</button>
           <button className="text-button" onClick={restart}>Start a new guide <ArrowRight size={15} /></button>
         </div>
       </div>
